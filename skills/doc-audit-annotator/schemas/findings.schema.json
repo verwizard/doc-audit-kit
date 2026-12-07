@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "doc-audit-kit/findings/v1",
+  "title": "Doc Audit Kit Findings Schema",
+  "description": "统一审校发现协议：连接硬扫描、语义审校 Skill 与 PDF/Markdown/Word(二期) 渲染器的标准 JSON 结构。",
+  "type": "object",
+  "required": ["meta", "findings"],
+  "properties": {
+    "meta": {
+      "type": "object",
+      "required": ["sourceFile"],
+      "properties": {
+        "sourceFile": { "type": "string", "description": "原始文档路径或文件名" },
+        "profile": { "type": "string", "description": "审校文体 Profile 名称（如 grant-proposal / general-formal）" },
+        "scope": { "type": "string", "description": "本次审校范围描述（如 第一、四、五部分）" },
+        "auditedAt": { "type": "string", "description": "ISO-8601 审校时间戳" },
+        "footerPageOffset": {
+          "type": "integer",
+          "description": "可选：页脚页码与 PDF 物理页码的差值（例如物理 P7 对应页脚第 6 页时为 -1）"
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "page", "severity", "targetType", "shortTitle", "briefReason"],
+        "properties": {
+          "id": { "type": "string", "description": "问题编号（如 1-1、5-3、HS-01）" },
+          "page": { "type": "integer", "minimum": 1, "description": "PDF 物理页码（1-based）" },
+          "footerPage": { "type": ["integer", "string", "null"], "description": "可选：页脚逻辑页码（用于清单对照）" },
+          "section": { "type": "string", "description": "所属章节名称" },
+          "severity": {
+            "type": "string",
+            "enum": ["CRITICAL", "HIGH", "INFO"],
+            "description": "CRITICAL=致命硬伤/红线否决；HIGH=高危缺陷/逻辑与相关性问题；INFO=提示优化/排版与措辞"
+          },
+          "category": { "type": "string", "description": "问题大类（如 AI写作红线倒灌 / 跨章节事实矛盾 / 代表性成果偏题）" },
+          "targetType": {
+            "type": "string",
+            "enum": ["text", "image_region", "page_banner"],
+            "description": "text=按连续字符流精准高亮文本；image_region=框选页面嵌入式非二维码大图；page_banner=页顶整体缺项提示"
+          },
+          "quote": {
+            "type": "string",
+            "description": "targetType=text 时必填：需标黄的连续原文（无需手动按 PDF 折行拆分）"
+          },
+          "contextBefore": {
+            "type": "string",
+            "description": "可选：quote 之前的上下文锚点，用于同页重复短语精准消歧"
+          },
+          "contextAfter": {
+            "type": "string",
+            "description": "可选：quote 之后的上下文锚点，用于同页重复短语精准消歧"
+          },
+          "imageIndex": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "targetType=image_region 时可选：按从上到下排序的第 N 张非二维码大图（默认 0）"
+          },
+          "bbox": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 4,
+            "maxItems": 4,
+            "description": "targetType=image_region 时可选：显式矩形坐标 [x0, y0, x1, y1]"
+          },
+          "shortTitle": { "type": "string", "description": "右侧旁注卡片简短标题（建议 ≤ 14 字）" },
+          "briefReason": { "type": "string", "description": "右侧旁注卡片简明原因（建议 18–55 字，一眼看清问题）" },
+          "detailComment": { "type": "string", "description": "PDF 弹窗与 Markdown 清单中展示的完整问题说明与修改要点" },
+          "source": {
+            "type": "string",
+            "enum": ["hard-scan", "semantic-audit", "manual"],
+            "description": "发现来源"
+          },
+          "ruleId": { "type": "string", "description": "若来自硬扫描，记录命中的规则 ID" }
+        }
+      }
+    }
+  }
+}
