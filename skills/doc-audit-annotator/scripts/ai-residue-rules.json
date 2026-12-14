@@ -1,6 +1,6 @@
 {
-  "$schema": "ai-residue-rules/v1",
-  "description": "正式文档/申报书/技术方案/标书/论文/报告 AI 生成内容硬拦截词典（支持自定义扩展与白名单）",
+  "$schema": "ai-residue-rules/v2",
+  "description": "正式文档/申报书/技术方案/标书/论文/报告 AI 生成内容硬拦截词典（支持按文件类型与文体 Profile 过滤）",
   "ignoreDirs": [
     ".git",
     ".agents",
@@ -9,7 +9,8 @@
     "dist",
     "build",
     ".next",
-    "coverage"
+    "coverage",
+    "__pycache__"
   ],
   "ignoreFiles": [
     "AGENTS.md",
@@ -58,7 +59,7 @@
       "id": "R02_PENDING_VERIFY",
       "category": "内部待办清单与待核实/待确认批注",
       "severity": "BLOCK",
-      "advice": "补齐真实数据与证明材料后再写入正文；未落实事项不得以内部待办/待核实批注形式残留在正式稿中。",
+      "advice": "补齐真实数据与证明材料后再写入正文；未落实事项不得以内部待办/待核实批注或AI草稿速记形式残留在正式稿中。",
       "patterns": [
         "待(?:核实|核验|确认|补充|完善|落实|论证|核查|核对|明确|填报|填写|提供|更新|商榷|查证|复核|审定)",
         "待进一步(?:核实|核验|确认|补充|落实|论证|明确|查证)",
@@ -75,7 +76,9 @@
         "\\b(?:to be confirmed|to be verified|to be determined|needs verification|pending confirmation|(?:insert|add|replace)\\s+placeholder)\\b",
         "(?:须|需|应)以(?:个人|实际|现有)?(?:真实材料|成果证明|技术文件|项目业绩|申报系统记录).{0,24}(?:核实|为准)",
         "按(?:申报)?系统(?:规定|规则)核实后",
-        "具体(?:成果|能力|数据|业绩|情况)以实际.{0,18}核实"
+        "具体(?:成果|能力|数据|业绩|情况)以实际.{0,18}核实",
+        "[（(]同一[^）)]{1,24}(?:论文|专利|标准|文献|项目|报告)[）)]",
+        "[（(]同前文[^）)]{0,16}[）)]"
       ]
     },
     {
@@ -144,6 +147,18 @@
       ]
     },
     {
+      "id": "R07_RAW_MARKDOWN_LEAK",
+      "category": "未转换的裸 Markdown 语法残留",
+      "severity": "BLOCK",
+      "extensions": [".pdf", ".docx"],
+      "advice": "清除从大模型直接粘贴进 Word/PDF 残留的 **、### 或 > [!NOTE] 等原始 Markdown 标记，改用规范正文排版。",
+      "patterns": [
+        "\\*\\*[\\u4e00-\\u9fffA-Za-z0-9][^\\*\\r\\n]{0,36}[\\u4e00-\\u9fffA-Za-z0-9：:）)]\\*\\*",
+        "^#{2,6}\\s+[\\u4e00-\\u9fffA-Za-z\\d]",
+        ">\\s*\\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\\]"
+      ]
+    },
+    {
       "id": "W01_UNVERIFIED_DEFENSIVE_HEDGE",
       "category": "高危防御性/模糊待定措辞（建议复核）",
       "severity": "WARN",
@@ -191,10 +206,20 @@
       "id": "W04_FORBIDDEN_GRANT_EXPENSE",
       "category": "疑似科研经费禁支科目（国科金发诚〔2026〕764号复核）",
       "severity": "WARN",
+      "profiles": ["grant-proposal"],
       "advice": "核查预算或文本中是否涉及购买/代写/润色/翻译申报书或论文等明令禁止列支费用；如属违规列支科目必须删除。",
       "patterns": [
         "(?:论文|申请书|申报书|结题报告)(?:代写|代投|购买|润色|编辑|翻译|修改)费(?:用)?",
         "列支(?:论文|申请书|申报书)(?:润色|代写|修改|翻译)"
+      ]
+    },
+    {
+      "id": "W05_INVISIBLE_AI_CHARS",
+      "category": "疑似 AI 粘贴残留不可见零宽/窄空格字符",
+      "severity": "WARN",
+      "advice": "清除文档中隐藏的零宽空格(\\u200b/\\u200c/\\u200d)或窄不间断空格(\\u202f)，防止拷贝痕迹或查重排版异常。",
+      "patterns": [
+        "[\\u200b\\u200c\\u200d\\u202f]+"
       ]
     }
   ]
