@@ -410,10 +410,11 @@ def extract_with_fitz(path):
                 if not txt:
                     continue
                 x0, y0, x1, y1 = l["bbox"]
+                w = max(1.0, x1 - x0)
                 h = max(1.0, y1 - y0)
                 if rail_cutoff_x is not None and x0 >= rail_cutoff_x:
                     continue
-                if h > 80 and len(txt) <= 20:
+                if w > 80 and h > 80 and len(txt) <= 20:
                     continue
                 if y0 > h_page - 70 and FOOTER_RE.match(txt):
                     continue

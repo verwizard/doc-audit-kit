@@ -6,91 +6,98 @@ description: >-
   reason notes on formal documents (especially Chinese grant proposals, bidding
   documents, technical proposals, feasibility reports, or papers in PDF/DOCX/MD).
   Defaults to strict non-destructive review ("只审不改"): never edits the original
-  file and outputs a separate yellow-highlighted annotated PDF plus a structured
-  Markdown/JSON review checklist.
+  file and outputs a separate yellow-highlighted annotated PDF or native Word
+  (.docx) copy with margin notes/comments plus a structured Markdown/JSON checklist.
 ---
 
-# 正式文档审校与标黄旁注标准流程（Doc Audit & Annotator）
+# 正式文档审校与标黄旁注标准流程（Doc Audit & Annotator v2.0）
 
-本 Skill 将确定性脚本引擎与大模型专家级语义审校串联为 6 步闭环，默认遵循**“只审不改、绝不改动原文件、交付前强制视觉自检”**原则。
+本 Skill 将**确定性多引擎脚本**与**大模型专家级语义/视觉审校**串联为 6 步闭环，支持 **PDF 与 Word (`.docx`) 双向无损标黄旁注/批注**，默认严格遵守**“只审不改、绝不改动原文件、身份证脱敏、交付前强制自检”**原则。
+
+> **长文档上下文隔离建议**：当待审文档超过 50 页或需要全本合格性评估时，优先通过 `invoke_subagent` 委派本插件内置的专用只读子代理 `doc-auditor` 在独立上下文中执行，避免撑爆主对话窗口。
 
 ## 核心脚本与参考资产（相对本 Skill 目录）
 
-- 统一数据协议：[findings.schema.json](./schemas/findings.schema.json)
-- PDF 结构体检器：[pdf_inspect.py](./scripts/pdf_inspect.py)
+- 统一数据协议（Draft-07 / v1.1）：[findings.schema.json](./schemas/findings.schema.json)（运行时校验：[_schema_check.py](./scripts/_schema_check.py)）
+- PDF 结构体检与扫描件拼图：[pdf_inspect.py](./scripts/pdf_inspect.py)
+- Word (`.docx`) 结构体检：[docx_inspect.py](./scripts/docx_inspect.py)
 - 零依赖 AI 残留硬扫描：[scan-ai-residue.mjs](./scripts/scan-ai-residue.mjs)（规则库 [ai-residue-rules.json](./scripts/ai-residue-rules.json)）
-- 通用 PDF 标黄旁注渲染器：[pdf_annotate.py](./scripts/pdf_annotate.py)
-- Markdown 清单生成器：[render_report.py](./scripts/render_report.py)
+- 申报书确定性交叉核验引擎：[audit_crosscheck.py](./scripts/audit_crosscheck.py)
+- PDF 无损标黄与自适应分级旁注渲染器：[pdf_annotate.py](./scripts/pdf_annotate.py)
+- Word (`.docx`) 纯 XML 无损标黄与原生批注渲染器：[docx_annotate.py](./scripts/docx_annotate.py)
+- 同源 Markdown 清单生成器：[render_report.py](./scripts/render_report.py)
 - 多文体路由与热插拔规范：[profile-routing.md](./references/profile-routing.md)
 
 ---
 
 ## 六步执行流程
 
-### 第 1 步：确认范围、文体 Profile 与行为契约
-1. 明确目标文档路径、审校范围（全文或用户指定的部分/章节，如“第一、四、五部分”）。
+### 第 1 步：确认文档格式、范围、文体 Profile 与行为契约
+1. 明确目标文档路径（`.pdf` / `.docx` / `.md`）及审校范围（全文或指定部分/章节）。
 2. 根据 [profile-routing.md](./references/profile-routing.md) 匹配并读取对应的评审知识库（如科技项目申报书优先读取 [grant-proposal.md](./references/profiles/grant-proposal.md)，其余正式文档读取 [general-formal.md](./references/profiles/general-formal.md)）。
-3. 确认操作模式：
-   - **默认模式（只审不改）**：严禁改动原文件，不越权输出改写正文；视觉样式默认 `--style default`（正文统一标黄 + 分级右侧旁注卡片）。
-   - 若用户要求“仅纯标黄不要旁注”，使用 `--style highlight-only`（必要时加 `--no-popups`）。
-   - 若用户要求“按严重度区分正文高亮颜色”，使用 `--style severity-color`。
-   - 仅当用户**明确要求改写/去 AI 味润色**时，才进入改写阶段（可联动工作区已安装的 `humanizer-zh` / `lieflat-less-ai-tone` / `stop-slop`），且定稿交付前必须复跑 `scan-ai-residue.mjs --strict` 清零。
+3. 确认操作模式与样式：
+   - **默认模式（只审不改）**：严禁改动原文件，不越权输出改写正文；视觉样式默认 `--style default`（PDF：统一标黄 + 分级右侧旁注卡片；DOCX：统一黄色高亮 + 原生 Word/WPS 批注气泡）。
+   - 支持 `--style highlight-only`（纯标黄无旁注/批注）与 `--style severity-color`（按严重度三色高亮）。
+   - 仅当用户**明确要求改写/去 AI 味润色**时才进入改写阶段，且定稿交付前必须复跑 `scan-ai-residue.mjs --strict` 清零。
 
-### 第 2 步：结构体检与硬扫描（并行执行）
-对目标 PDF 运行结构体检与硬扫描（注意使用本 Skill 目录下的绝对脚本路径）：
+### 第 2 步：确定性体检、硬扫描与交叉核验（并行执行）
 
+#### A. PDF 文档路线
 ```bash
-# 1) 获取章节起止页、页脚页码偏移、字数统计、全文课题索引、非二维码截图与纯扫描页
-python <skill_dir>/scripts/pdf_inspect.py "<input.pdf>" --summary --json --out "<scratch>/inspect.json"
+# 1) 结构体检（跳过目录页、精准绑定字数上限、估算纯正文、扫描页 3x3 接触表拼图）
+python <skill_dir>/scripts/pdf_inspect.py "<input.pdf>" --summary --json --out "<scratch>/inspect.json" --render-scanned-sheets "<scratch>/scanned_sheets"
 
-# 2) 全文 AI 残留硬扫描，并导出标准 findings JSON
-node <skill_dir>/scripts/scan-ai-residue.mjs "<input.pdf>" --strict --findings-out "<scratch>/hard-findings.json"
+# 2) 全文 AI 残留硬扫描（含跨页断句、裸 Markdown 与零宽字符拦截，直出 Schema v1.1 JSON）
+node <skill_dir>/scripts/scan-ai-residue.mjs "<input.pdf>" --strict --profile grant-proposal --findings-out "<scratch>/hard-findings.json"
+
+# 3) 申报书确定性交叉核验（团队身份证校验/年龄与2026弹性退休/人月/职称、预算算术与配套比、法人与课题名一致；身份证全程脱敏）
+python <skill_dir>/scripts/audit_crosscheck.py "<input.pdf>" --ref-year 2026 --json --out "<scratch>/crosscheck.json" --findings-out "<scratch>/crosscheck-findings.json"
 ```
+- 切出待精读章节纯净文本：`python <skill_dir>/scripts/pdf_inspect.py "<input.pdf>" --sections "1,4,5" --out "<scratch>/scope-text.txt"`（或 `--pages "6-8,46-55"`）。
+- 对 `<scratch>/scanned_sheets/sheet_*.png` 与非二维码嵌入大图用 `read_file` 目视检查；关键审计报表/签章页可用 `--render-pages "126-128" --render-dir "<scratch>/hd" --dpi 180` 放大核对。
 
-- 切出需要精读章节的纯净文本（避免把 200 页 PDF 整本灌进上下文）：
-  ```bash
-  python <skill_dir>/scripts/pdf_inspect.py "<input.pdf>" --sections "1,4,5" --out "<scratch>/scope-text.txt"
-  # 或按页码：--pages "6-8,46-55"
-  ```
-- 若 `inspect.json` 报告目标章节内存在**非二维码嵌入式大图**（如 Word 截图粘贴文字），务必用 PyMuPDF 渲染该页并用 `read_file` 人工目视检查（排查回车符残留、截断、文字模糊或内容偏题）。
+#### B. Word (`.docx`) 文档路线
+```bash
+# 1) Word 结构体检（净字数、未接受修订 <w:ins>/<w:del>、遗留批注与大图）
+python <skill_dir>/scripts/docx_inspect.py "<input.docx>" --summary --json --out "<scratch>/inspect.json"
+
+# 2) 硬扫描（自动剔除 <w:del> 已删草稿，覆盖正文/表格/脚注/尾注/页眉页脚/非本插件批注）
+node <skill_dir>/scripts/scan-ai-residue.mjs "<input.docx>" --strict --profile grant-proposal --findings-out "<scratch>/hard-findings.json"
+
+# 3) 申报书确定性交叉核验
+python <skill_dir>/scripts/audit_crosscheck.py "<input.docx>" --ref-year 2026 --json --out "<scratch>/crosscheck.json" --findings-out "<scratch>/crosscheck-findings.json"
+```
+- 按章节切片精读：`python <skill_dir>/scripts/docx_inspect.py "<input.docx>" --sections "1,4,5" --out "<scratch>/scope-text.txt"`。
 
 ### 第 3 步：按 Profile 深度语义与跨章节交叉审校
-对照加载的 Profile 知识库，逐段精读 `scope-text.txt`（而非仅依赖硬扫描），重点执行：
-1. **合并复核硬扫描命中**：保留目标范围内的全部真实 `BLOCK/WARN` 命中，剔除罕见误报。
-2. **跨章节一致性交叉核对**：将目标章节中提及的课题编号/名称、指标数值、参与单位分工、实施年限，与 `inspect.json` 的全文课题索引及相关页面交叉比对（严抓“课题编号写反”“进度与目标前后矛盾”等致命硬伤）。
-3. **隐性 AI 痕迹与评审红线深挖**：抓出正则抓不到的 AI 草稿速记（如“同一论文”）、自我防卫/自曝短板口吻、审稿人训诫语气、代表性成果严重偏题、示范业主空缺、标准号空泛回避、版面层级缩进错位。
-4. **克制与精准原则**：只标真正有修改价值的缺陷，绝不把整页正文全涂黄。
+对照加载的 Profile 知识库，结合第 2 步产出的确定性结果，逐段精读 `scope-text.txt`：
+1. **合并复核**：保留硬扫描与确定性交叉核验的高置信发现，剔除极罕见误报，对确定性报告中的 `INFO` 线索（如疑似无关专业、空泛标准号）结合语境判断升级或仅留文字报告。
+2. **深度语义与合规红线深挖**：查出脚本抓不到的深层逻辑硬伤（指南对标跑偏、示范业主空缺、中期与结题倒挂、第三方检测利益回避、自我防卫/审稿训诫腔、代表性成果偏题、财务兜底能力与自筹严重背离）。
+3. **克制与精准原则**：宁缺毋滥，绝不整页涂黄。
 
-### 第 4 步：生成统一 `findings.json`
+### 第 4 步：生成统一 `findings.json`（Schema v1.1）
 严格遵循 [findings.schema.json](./schemas/findings.schema.json) 输出合并后的 `findings.json`：
-- `severity` 分级标准：
-  - `CRITICAL`（红条 `[致命]`）：AI 写作红线指令/待核实批注残留、跨章节核心编号或事实写反、形式审查一票否决项、代表性成果大面积明显偏题。
-  - `HIGH`（橙条 `[高危]`）：重大示范前置条件空缺（如未具名业主）、进度/中期节点明显滞后或矛盾、AI 自我防卫/审稿训诫口吻、重要数据/标准号缺失。
-  - `INFO`（灰条 `[提示]`）：排版层级缩进错位、轻度措辞优化、次要格式建议。
-- `quote` 直接填写连续原文，**无需手动按 PDF 折行拆分**；若同页存在重复短语，务必填写 `contextBefore` 或 `contextAfter` 供精准消歧。
-- `shortTitle` 控制在 14 字以内，`briefReason` 控制在 18–55 字，确保右侧卡片紧凑清晰。
+- `CRITICAL`（红条 `[致命]`）：形式审查一票否决、AI 写作指令/待核实/裸 Markdown 残留、法人或课题编号写反、严重资不抵债或核心附件缺失、代表作大面积偏题。
+- `HIGH`（橙条 `[高危]`）：重大示范前置条件空缺、工期倒挂、弹性退休衔接预警、AI 自我防卫/审稿腔、标准/数据关键缺失。
+- `INFO`（灰条 `[提示]`）：排版层级缩进错位、轻度措辞优化、次要格式建议。
+- `quote` 直接填写连续原文（无需按 PDF 折行或 Word `<w:r>` 拆分）；同页/同文重复短语务必填写 `contextBefore`/`contextAfter` 消歧；PDF 条目填 `page`，Word 条目填 `location`（如 `word/document.xml#P42`）并将 `page` 置 `null`。
 
-### 第 5 步：渲染标黄旁注版 PDF 与 Markdown 清单
+### 第 5 步：无损渲染标黄副本与 Markdown 清单
 ```bash
-# 1) 渲染标黄旁注版 PDF 并生成所有被标注页 PNG 预览图
+# PDF 路线（自带旋转页归一化、三级防溢出、宽表格柔化连线与跨页断句高亮）
 python <skill_dir>/scripts/pdf_annotate.py "<input.pdf>" "<output_annotated.pdf>" \
-  --findings "<scratch>/findings.json" \
-  --style default \
-  --render-previews "<scratch>/previews"
+  --findings "<scratch>/findings.json" --style default --render-previews "<scratch>/previews"
 
-# 2) 生成同源 Markdown 审校问题清单（可选另存或在回复中展示）
-python <skill_dir>/scripts/render_report.py \
-  --findings "<scratch>/findings.json" \
-  --output "<scratch>/review-checklist.md"
+# Word (.docx) 路线（纯 XML 无损写入原生黄色高亮 + Word/WPS 批注气泡，自带往返校验）
+python <skill_dir>/scripts/docx_annotate.py "<input.docx>" "<output_annotated.docx>" \
+  --findings "<scratch>/findings.json" --style default
+
+# 同源 Markdown 审校问题清单（兼容 PDF 与 DOCX）
+python <skill_dir>/scripts/render_report.py --findings "<scratch>/findings.json" --output "<scratch>/review-checklist.md"
 ```
-- 若 `pdf_annotate.py` 返回非零退出码（存在 `unmatched` 条目），必须根据报错修正 `findings.json` 中的页码或 `quote`/`context` 后重跑，直至 `unmatchedCount == 0`。
+- 若渲染器返回非零退出码（存在 `unmatched` 条目），必须修正 `findings.json` 中的页码/锚点或 `quote`/`context` 后重跑直至 `unmatchedCount == 0`。
 
-### 第 6 步：强制视觉自检与交付
-1. 使用 `read_file` 逐页检查 `<scratch>/previews/p*.png`（至少覆盖全部高密度标注页、跨行高亮页及图片框选页），逐项确认：
-   - 高亮起止精准，无单字误标、无误标页眉页脚或水印；
-   - 右侧旁注卡片无重叠、无截断、无 `□` 豆腐块乱码、未遮挡正文；
-   - 引导线指向准确，严重度色条清晰。
-2. 若发现任何视觉瑕疵，立刻调整 `findings.json` 或渲染参数并重新渲染复核。
-3. 核验通过后，向用户交付：
-   - 标黄旁注版 PDF 的可点击文件路径链接（明确说明原文件未作任何改动）；
-   - 按章节整理的简明问题对照表（含物理页码与页脚页码映射）。
+### 第 6 步：强制自检与交付
+1. **PDF 视觉自检**：用 `read_file` 检查 `<scratch>/previews/p*.png`（重点抽查高密度页、宽表格页、跨页高亮页、图片框选页与 `page_banner` 页），确认 `overflowClippedCount == 0`、无误标、无遮挡、无 `□` 豆腐块。
+2. **Word 完整性自检**：确认 `docx_annotate.py` 输出 `integrityCheck.passed == true`、`pythonDocxRoundtrip == true` 且 `errors == []`。
+3. **交付汇报**：向用户提供带可点击路径链接的标注版副本、简明问题对照表，明确说明原文件未作任何改动。

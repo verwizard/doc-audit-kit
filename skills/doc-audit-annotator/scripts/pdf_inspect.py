@@ -133,8 +133,9 @@ def extract_clean_lines(page):
             if not txt:
                 continue
             x0, y0, x1, y1 = l["bbox"]
+            w = max(1.0, x1 - x0)
             h = max(1.0, y1 - y0)
-            if h > 80 and len(txt) <= 20:
+            if w > 80 and h > 80 and len(txt) <= 20:
                 continue
             ft = match_footer_page(txt, x0, x1, y0, w_page, h_page)
             if ft is not None:

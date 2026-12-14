@@ -195,6 +195,7 @@ def extract_page_char_stream(page):
             continue
         for l in b.get("lines", []):
             lx0, ly0, lx1, ly1 = l["bbox"]
+            lw = max(1.0, lx1 - lx0)
             lh = max(1.0, ly1 - ly0)
             line_chars = []
             for s in l.get("spans", []):
@@ -203,7 +204,8 @@ def extract_page_char_stream(page):
             line_text = "".join(ch for ch, _ in line_chars).strip()
             if not line_text:
                 continue
-            if lh > 80 and len(line_text) <= 20:
+            # 仅跳过超大斜向跨页水印（X/Y 双向跨度均 >80pt），避免误伤 90°/270° 旋转页竖排正文
+            if lw > 80 and lh > 80 and len(line_text) <= 20:
                 continue
             if ly0 > rect.y1 - 70 and FOOTER_PAGE_RE.match(line_text):
                 continue
@@ -540,7 +542,7 @@ def draw_margin_rail(doc, page_notes_map, page_max_x1_map, font_path, font_obj, 
                         fitz.Point(card_x0, card_mid_y),
                     ]
                 s.draw_polyline(pts)
-                s.finish(color=theme["line_color"], width=line_w, dashes="[2 2] 0", stroke_opacity=line_op)
+                s.finish(color=theme["line_color"], width=line_w, dashes="[2 2] 0", stroke_opacity=line_op, closePath=False)
                 s.commit()
 
                 cur_y = y0 + n["title_lh"]

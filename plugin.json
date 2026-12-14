@@ -1,12 +1,15 @@
 {
   "name": "doc-audit-kit",
-  "displayName": "正式文档审校与标黄旁注套件",
-  "description": "正式文档（科技项目申报书、标书、可研报告、学术论文等）硬扫描、专家级语义审校与无损 PDF 标黄旁注套件：包含零依赖 AI 残留扫描、PDF 结构体检、字符流精准标黄与分级右侧旁注渲染，以及正文零污染与只审不改防覆盖铁律。",
-  "version": "1.1.0",
+  "displayName": "正式文档审校与无损标黄旁注套件",
+  "description": "面向科技项目申报书、标书、可研报告与学术论文的正式文档审校、AI 残留硬扫描、确定性交叉核验及 PDF / Word (.docx) 双向无损标黄旁注套件（含独立审校子代理 doc-auditor 与只审不改防覆盖铁律）。",
+  "version": "2.0.0",
+  "author": "verwizard",
+  "homepage": "https://github.com/verwizard/doc-audit-kit",
+  "repository": "https://github.com/verwizard/doc-audit-kit",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "审校这份申报书 PDF 的指定章节，生成带原因旁注的标黄版（只标不改）",
-    "用硬扫描检查当前目录文档是否有 AI 提示词、待核实或占位符残留",
-    "仅用纯黄色高亮标出这份 PDF 中的逻辑硬伤与偏题内容"
+    "审校这份申报书 PDF 的指定章节，执行确定性交叉核验并生成带原因旁注的标黄版（只标不改）",
+    "无损审校这份 Word (.docx) 申报书，生成带原生黄色高亮与批注气泡的副本",
+    "用硬扫描与确定性核验检查当前文档是否存在 AI 残留、裸 Markdown、预算不平或团队结构异常"
   ]
 }
