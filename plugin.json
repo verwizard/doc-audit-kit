@@ -2,7 +2,7 @@
   "name": "doc-audit-kit",
   "displayName": "正式文档审校与无损标黄旁注套件",
   "description": "面向科技项目申报书、标书、可研报告与学术论文的正式文档审校、AI 残留硬扫描、确定性交叉核验及 PDF / Word (.docx) 双向无损标黄旁注套件（含独立审校子代理 doc-auditor 与只审不改防覆盖铁律）。",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "author": "verwizard",
   "homepage": "https://github.com/verwizard/doc-audit-kit",
   "repository": "https://github.com/verwizard/doc-audit-kit",

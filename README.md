@@ -1,7 +1,7 @@
-# 正式文档审校与无损标黄旁注套件（`doc-audit-kit` v2.0）
+# 正式文档审校与无损标黄旁注套件（`doc-audit-kit` v2.1）
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/Version-2.0.0-blue.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-2.1.0-blue.svg)](./CHANGELOG.md)
 
 一套面向**国家级/省部级科技项目申报书、招投标书、可研报告、学术论文**等正式文档的 **Antigravity Plugin + 独立 CLI 核心引擎**。严格遵循**“只审不改、绝不覆写原文件、隐私全链路脱敏、正文零污染”**原则，支持 **PDF 与 Word (`.docx`) 双向无损标黄旁注/批注**。
 
@@ -17,11 +17,11 @@
 | 模块 | 核心脚本 / 组件 | 核心特性 |
 | :--- | :--- | :--- |
 | **AI 残留硬扫描** | `scan-ai-residue.mjs` + `ai-residue-rules.json` | 零 npm 依赖，支持 `.pdf / .docx / .md / .txt / .tex / .rst / .html`；自动剔除 Word `<w:del>` 修订删除草稿、支持 PDF 跨页接缝扫描、跨规则去重、裸 Markdown（`R07`）与零宽字符（`W05`）拦截、`--profile` 过滤及 `--findings-out` 一键直出 |
-| **确定性交叉核验** | `audit_crosscheck.py` | 同时支持 `.pdf`（表格结构化抽取）与 `.docx`：校验团队 18 位身份证校验位与查重、年龄与 2026 弹性退休衔接、职称结构、人月上限、预算算术与自筹配套比例、法人/课题号跨章节一致性、国标/专利格式；**身份证号全链路强制脱敏**，默认仅导出高置信硬冲突进标黄层 |
+| **确定性交叉核验** | `audit_crosscheck.py` | 同时支持 `.pdf`（表格结构化抽取）与 `.docx`：覆盖 17 项确定性核验规则（团队身份证校验位与查重、年龄与 2026 弹性退休、职称结构、人月上限、预算算术与配套比、法人/课题号跨章一致、国标/专利格式，以及非货币自筹、无偿志愿聘任、非法人公章与委托送检免责拦截）；**身份证号全链路强制脱敏**，默认仅导出高置信硬冲突进标黄层 |
 | **PDF 体检与扫描件加速** | `pdf_inspect.py` | 自动跳过目录页（TOC）、精准绑定模板字数限制、输出总字数与估算纯正文字数、提取课题索引与非二维码大图；内置 `--render-scanned-sheets`（3×3 带红底页码接触表拼图）与 `--render-pages` 高清单页切片 |
 | **PDF 无损标黄旁注** | `pdf_annotate.py` | 连续字符流精准匹配（支持中文折行与**跨页断句双向高亮**）、旋转页与非零原点兼容、基于真实字宽折行的**三级自适应防溢出排版**、宽表格柔化引导线、避让二维码的 `page_banner` 徽章、缺失字形净化（杜绝 `□` 豆腐块）、代码层硬禁覆写原文件 |
 | **Word `.docx` 无损闭环** | `docx_inspect.py` + `docx_annotate.py` | 零 Office/LibreOffice 依赖的纯 ZIP+XML 无损引擎：排查未接受修订与遗留批注；跨 `<w:r>` 精准切分并保留原 `<w:rPr>` 格式，写入原生黄色高亮 + MS Word/WPS 双兼容批注气泡（`word/comments.xml`，兼容既有批注），内置 `python-docx` 往返自检 |
-| **同源清单与知识库** | `render_report.py` + `references/profiles/` | 基于同一份 `findings.json`（Schema v1.1 / Draft-07）生成 Markdown 问题对照表；内置 2023–2026《国家级科技项目申报书红队知识库》（10 份政策文件 + 46 条核查规则 `F-01..A-11`），支持热插拔新文体 Profile |
+| **同源清单与知识库** | `render_report.py` + `references/profiles/` | 基于同一份 `findings.json`（Schema v1.1 / Draft-07）生成 Markdown 问题对照表；内置 2023–2026《国家级科技项目申报书红队知识库》共 **84 条权威红线**（正文 46 条 `F/C/E/A` + 附件财务/自筹/法务/检测验真 38 条 `FIN/FUND/LEGAL/TEST` + 8 大官方公开验真入口与自筹证明效力矩阵），支持热插拔新文体 Profile |
 | **独立审校子代理** | `agents/doc-auditor.md` | 专职承接 50–300 页长文档端到端审校，在独立上下文中完成体检、拼图目视与出图，不授予 `edit_file` 权限，避免撑爆主对话窗口 |
 
 ---

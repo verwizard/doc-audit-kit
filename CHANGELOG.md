@@ -2,6 +2,22 @@
 
 All notable changes to `doc-audit-kit` will be documented in this file.
 
+## [2.1.0] - 2026-12-15
+
+### Added
+- **附件审核、财务审计、法务签章与第三方检测验真深度知识库（`grant-proposal-attachments.md`）**：
+  - 合入第 2 轮 2023–2026 Deep Research 权威实务调研，新增 **38 条附件验真结构化红线**（`FIN-01..12` 财务审计与赋码验真、`FUND-01..09` 自筹资金效力与追责、`LEGAL-01..09` 协议签章/示范业主/跨单位聘任、`TEST-01..08` 第三方 CMA/CNAS 能力附表与利益回避；`CRITICAL` 23 条 / `HIGH` 13 条 / `INFO` 2 条），与 `grant-proposal.md` 原有 46 条红线共同构成 **84 条**完整审校红线体系。
+  - 新增 **8 大官方公开验真入口速查总表**（财政部统一监管平台 `acc.mof.gov.cn`、中注协 `cmis.cicpa.org.cn`、国科管 `service.most.gov.cn`、企信公示 `gsxt.gov.cn`、信用中国 `creditchina.gov.cn`、失信网 `zxgk.court.gov.cn`、认e云 `cx.cnca.cn`、CNAS `las.cnas.org.cn`）、**7 类自筹证明材料效力分级对照表**、形审一票否决 vs 预算/会评核减分流边界、国家科技计划 vs 国自然跨单位聘任对照，以及重大工程现场见证四步防篡改闭环。
+- **确定性交叉核验引擎新增 4 条附件高置信硬拦截（`audit_crosscheck.py`）**：
+  - `XC-FUND-NONMONETARY`（`CRITICAL` / `FUND-01`）：拦截以现有/存量设备、厂房或专利折价充抵自筹资金；
+  - `XC-LEGAL-VOLUNTEER`（`CRITICAL` / `LEGAL-08`）：拦截跨单位聘任协议中“志愿性服务/不支付聘任费”高危条款；
+  - `XC-LEGAL-STAMP`（`CRITICAL` / `LEGAL-01`）：拦截核心协议与承诺书误用合同专用章/财务专用章/业务专用章；
+  - `XC-TEST-SAMPLEONLY`（`HIGH` / `TEST-06`）：预警检测报告“仅对来样负责 / 样品由委托方自送”免责声明。
+
+### Improved
+- `grant-proposal.md`、`profile-routing.md`、`SKILL.md` 与 `agents/doc-auditor.md` 全链路联动 `grant-proposal-attachments.md`；
+- `tests/run_tests.py` 扩展至 17 条交叉核验规则回归与 38 条附件知识库编号完整性自检。
+
 ## [2.0.0] - 2026-12-15
 
 ### Added

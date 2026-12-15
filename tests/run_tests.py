@@ -412,6 +412,11 @@ def test_05_audit_crosscheck(tmp):
     d.add_paragraph("法定代表人：王乙")
     d.add_paragraph("课题负责人（签字）：吴九")
     d.add_paragraph("执行标准：GB/T 99999-2099，并遵循相关国家标准。")
+    # v2.1 附件确定性红线测试句（4 项：非货币自筹、无偿志愿聘任、合同专用章、仅对来样负责）
+    d.add_paragraph("自筹说明：以现有设备折价作为单位自筹经费出资。")
+    d.add_paragraph("聘任协议条款二：本聘任为志愿性服务，甲方不支付聘任费。")
+    d.add_paragraph("甲方盖章（合同专用章）：星河虚拟科技有限公司")
+    d.add_paragraph("第三方检测说明：本报告仅对来样负责。")
     d.save(docx_path)
 
     rep_json = os.path.join(tmp, "t5_report.json")
@@ -444,6 +449,7 @@ def test_05_audit_crosscheck(tmp):
         "XC-TEAM-AGE60", "XC-TEAM-DUP", "XC-TEAM-TITLE",
         "XC-TEAM-PM-OVER", "XC-LEAD-NOT-IN-TEAM", "XC-STD-YEAR",
         "XC-TEAM-MAJOR-CLUE",
+        "XC-FUND-NONMONETARY", "XC-LEGAL-VOLUNTEER", "XC-LEGAL-STAMP", "XC-TEST-SAMPLEONLY",
     ):
         assert must_have in rids, f"缺少预期检出规则 {must_have}，实际检出: {rids}"
 
@@ -579,6 +585,19 @@ def test_08_plugin_manifest_and_agent(_tmp):
         full = os.path.normpath(os.path.join(SKILL_DIR, rel))
         assert os.path.isfile(full), f"SKILL.md 引用了不存在的相对路径: ./{rel}"
 
+    # v2.1 校验附件验真知识库 38 条规则完整性
+    att_profile = os.path.join(SKILL_DIR, "references", "profiles", "grant-proposal-attachments.md")
+    assert os.path.isfile(att_profile), "缺少 grant-proposal-attachments.md"
+    att_txt = open(att_profile, "r", encoding="utf-8").read()
+    expected_codes = (
+        [f"FIN-{i:02d}" for i in range(1, 13)]
+        + [f"FUND-{i:02d}" for i in range(1, 10)]
+        + [f"LEGAL-{i:02d}" for i in range(1, 10)]
+        + [f"TEST-{i:02d}" for i in range(1, 9)]
+    )
+    missing_codes = [c for c in expected_codes if f"**{c}**" not in att_txt]
+    assert not missing_codes, f"grant-proposal-attachments.md 缺少规则编号: {missing_codes}"
+
 
 # ==============================================================================
 # Test 9: 全目录 ZERO_LEAKS 纯净度扫描（零私有本机路径、零真实身份证号、支持环境变量扩展词表）
@@ -618,7 +637,7 @@ TESTS = [
     ("2. DOCX 硬扫描回归 (去<w:del>/脚注实体/Schema v1.1)", test_02_docx_hard_scan),
     ("3. pdf_inspect 回归 (TOC跳过/limitHint/扫描拼图/高清切片)", test_03_pdf_inspect),
     ("4. pdf_annotate 边界压测 (旋转页/非零原点/10条防溢出/跨页)", test_04_pdf_annotate_stress),
-    ("5. audit_crosscheck 回归 (13规则检出/宁缺毋滥/身份证脱敏)", test_05_audit_crosscheck),
+    ("5. audit_crosscheck 回归 (17规则检出/宁缺毋滥/身份证脱敏)", test_05_audit_crosscheck),
     ("6. Word docx 无损闭环 (跨Run切分/表格/既有批注兼容/往返)", test_06_docx_end_to_end),
     ("7. render_report 回归 (PDF & DOCX 双兼容)", test_07_render_report),
     ("8. 插件清单、子代理契约与 Skill 路径自检", test_08_plugin_manifest_and_agent),

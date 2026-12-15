@@ -1126,6 +1126,79 @@ def check_refs(blocks, ref_year):
     return issues, stats
 
 
+NONMONETARY_SELF_FUND_RE = re.compile(
+    r"(?:(?:现有|存量|既有)(?:设备|仪器|固定资产|厂房|土地)[^\n。；]{0,12}(?:折价|作价|折旧|估值|充抵)[^\n。；]{0,12}(?:自筹|配套|其他来源)"
+    r"|(?:实物出资|专利作价|无形资产估值)[^\n。；]{0,12}(?:自筹|配套|其他来源))"
+)
+VOLUNTEER_APPT_RE = re.compile(r"(?:志愿性服务|无偿志愿|不支付聘任费|不支付报酬[^\n。；]{0,8}聘任)")
+INVALID_SEAL_RE = re.compile(r"(?:合同专用章|财务专用章|投标专用章|业务专用章)")
+SAMPLE_ONLY_RE = re.compile(r"(?:仅对来样负责|样品由委托方自送)")
+NEGATION_PREFIX_RE = re.compile(r"(?:不得|严禁|禁止|不能|不可|取消|而非|替代)\s*$")
+
+
+def check_attachment_redlines(blocks):
+    """v2.1 新增：基于 Deep Research 附件验真红线的 4 项高置信确定性拦截。"""
+    issues = []
+    seen_rules = set()
+    counts = Counter()
+
+    rules_spec = [
+        (
+            "XC-FUND-NONMONETARY", "CRITICAL", "经费预算/自筹证明", "非货币资产折价充抵自筹",
+            "禁止非货币资产充抵自筹", NONMONETARY_SELF_FUND_RE,
+            "依据财教〔2025〕2号第22条（FUND-01），严禁使用现有设备/厂房/专利等非货币资产折价充抵自筹资金。",
+        ),
+        (
+            "XC-LEGAL-VOLUNTEER", "CRITICAL", "聘任协议/人员附件", "跨单位无偿志愿聘任高危",
+            "无偿志愿聘任协议高危", VOLUNTEER_APPT_RE,
+            "依据 LEGAL-08 跨单位负责人聘任合规红线，聘任协议含“无偿/志愿性服务/不支付聘任费”条款极易触发挂名否决，须改签正式劳动或双聘协议。",
+        ),
+        (
+            "XC-LEGAL-STAMP", "CRITICAL", "协议/承诺书签章", "误用非法人行政公章",
+            "疑似误用非法人公章", INVALID_SEAL_RE,
+            "依据 LEGAL-01 签章刚性红线，国家级科技项目核心协议与承诺书须加盖独立法人行政公章，不得以合同专用章/财务章/业务章替代。",
+        ),
+        (
+            "XC-TEST-SAMPLEONLY", "HIGH", "第三方检测/验收附件", "委托送检免责替代现场测试",
+            "检测报告仅对来样负责", SAMPLE_ONLY_RE,
+            "依据市场监管总局令第101号第10条（TEST-06），重大示范验证与装备考核不得以“仅对来样负责”的委托送检报告替代抽样封样与现场见证测试。",
+        ),
+    ]
+
+    for blk in blocks:
+        txt = blk["text"]
+        for rid, sev, sec, cat, stitle, regex, reason in rules_spec:
+            for m in regex.finditer(txt):
+                prefix = txt[max(0, m.start() - 12) : m.start()]
+                if NEGATION_PREFIX_RE.search(prefix):
+                    continue
+                counts[rid] += 1
+                key = (rid, blk["page"], blk["location"])
+                if key in seen_rules:
+                    continue
+                seen_rules.add(key)
+                issues.append({
+                    "ruleId": rid,
+                    "severity": sev,
+                    "page": blk["page"],
+                    "location": blk["location"],
+                    "section": sec,
+                    "category": cat,
+                    "quote": m.group(0)[:36],
+                    "shortTitle": stitle,
+                    "briefReason": reason,
+                })
+                break
+
+    stats = {
+        "nonMonetarySelfFundHits": counts.get("XC-FUND-NONMONETARY", 0),
+        "volunteerAppointmentHits": counts.get("XC-LEGAL-VOLUNTEER", 0),
+        "invalidSealHits": counts.get("XC-LEGAL-STAMP", 0),
+        "sampleOnlyTestHits": counts.get("XC-TEST-SAMPLEONLY", 0),
+    }
+    return issues, stats
+
+
 def build_findings_payload(source_file, doc_type, all_issues, include_info=False):
     selected = [
         it for it in all_issues
@@ -1193,6 +1266,12 @@ def format_human_report(report):
     lines.append(
         f"[标准引文] 具体标准号: {r['standardCount']} | 专利号: {r['patentCount']} | DOI: {r['doiCount']} | 空泛标准表述: {r['vagueStandardMentions']}"
     )
+    a = report["stats"].get("attachments", {})
+    if a:
+        lines.append(
+            f"[附件红线] 非货币自筹: {a.get('nonMonetarySelfFundHits', 0)} | 无偿志愿聘任: {a.get('volunteerAppointmentHits', 0)} | "
+            f"非法人公章: {a.get('invalidSealHits', 0)} | 仅对来样负责: {a.get('sampleOnlyTestHits', 0)}"
+        )
 
     if report["issues"]:
         lines.append("\n[问题明细（身份证号已全链路强制脱敏）]")
@@ -1206,7 +1285,7 @@ def format_human_report(report):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="科技项目申报书确定性交叉核验引擎 (v2.0)")
+    parser = argparse.ArgumentParser(description="科技项目申报书确定性交叉核验引擎 (v2.1)")
     parser.add_argument("input", help="目标申报书路径（支持 .pdf / .docx）")
     parser.add_argument("--ref-year", type=int, default=datetime.datetime.now().year, help="申报基准年份（默认当年）")
     parser.add_argument("--duration-years", type=float, help="显式指定项目执行年限（默认自动识别或 3 年）")
@@ -1235,8 +1314,9 @@ def main():
     budget_issues, budget_stats = check_budget(blocks, basic_info, full_text, args.min_match_ratio)
     cons_issues, cons_stats = check_consistency(blocks, basic_info, team_stats["memberNames"])
     ref_issues, ref_stats = check_refs(blocks, args.ref_year)
+    att_issues, att_stats = check_attachment_redlines(blocks)
 
-    all_issues = team_issues + budget_issues + cons_issues + ref_issues
+    all_issues = team_issues + budget_issues + cons_issues + ref_issues + att_issues
     sev_order = {"CRITICAL": 0, "HIGH": 1, "INFO": 2}
     all_issues.sort(key=lambda x: (sev_order.get(x["severity"], 9), x["page"] or 0, x["ruleId"]))
 
@@ -1260,6 +1340,7 @@ def main():
             "budget": budget_stats,
             "consistency": cons_stats,
             "refs": ref_stats,
+            "attachments": att_stats,
         },
         "issues": all_issues,
     })
