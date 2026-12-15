@@ -6,7 +6,7 @@
 
 | 文档类型特征 | 对应 Profile 文件 | 典型适用场景 |
 | :--- | :--- | :--- |
-| 科技部/基金委/省市科技厅项目申报书、任务书、课题实施方案 | [profiles/grant-proposal.md](./profiles/grant-proposal.md) | 国家科技重大专项、国家重点研发计划（含重大示范验证类）、国自然、省部级重点项目 |
+| 科技部/基金委/省市科技厅项目申报书、任务书、课题实施方案 | [profiles/grant-proposal.md](./profiles/grant-proposal.md)（含附件时必配读 [profiles/grant-proposal-attachments.md](./profiles/grant-proposal-attachments.md)） | 国家科技重大专项、国家重点研发计划（含重大示范验证类）、国自然、省部级重点项目（46 条正文红线 + 38 条附件/财务/法务/检测验真红线 = 84 条） |
 | 其余正式文档（招投标书、可研报告、规划方案、学术论文、汇报材料等） | [profiles/general-formal.md](./profiles/general-formal.md) | 通用政企/学术正式文本审校兜底基线 |
 
 ## 如何热插拔新文体 Profile（零代码改动）

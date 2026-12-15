@@ -10,7 +10,7 @@ description: >-
   (.docx) copy with margin notes/comments plus a structured Markdown/JSON checklist.
 ---
 
-# 正式文档审校与标黄旁注标准流程（Doc Audit & Annotator v2.0）
+# 正式文档审校与标黄旁注标准流程（Doc Audit & Annotator v2.1）
 
 本 Skill 将**确定性多引擎脚本**与**大模型专家级语义/视觉审校**串联为 6 步闭环，支持 **PDF 与 Word (`.docx`) 双向无损标黄旁注/批注**，默认严格遵守**“只审不改、绝不改动原文件、身份证脱敏、交付前强制自检”**原则。
 
@@ -34,7 +34,7 @@ description: >-
 
 ### 第 1 步：确认文档格式、范围、文体 Profile 与行为契约
 1. 明确目标文档路径（`.pdf` / `.docx` / `.md`）及审校范围（全文或指定部分/章节）。
-2. 根据 [profile-routing.md](./references/profile-routing.md) 匹配并读取对应的评审知识库（如科技项目申报书优先读取 [grant-proposal.md](./references/profiles/grant-proposal.md)，其余正式文档读取 [general-formal.md](./references/profiles/general-formal.md)）。
+2. 根据 [profile-routing.md](./references/profile-routing.md) 匹配并读取对应的评审知识库（科技项目申报书读取 [grant-proposal.md](./references/profiles/grant-proposal.md)；若文档包含财务审计报告、自筹证明、联合协议、示范承诺函或第三方检测附件，同步读取 [grant-proposal-attachments.md](./references/profiles/grant-proposal-attachments.md)；其余正式文档读取 [general-formal.md](./references/profiles/general-formal.md)）。
 3. 确认操作模式与样式：
    - **默认模式（只审不改）**：严禁改动原文件，不越权输出改写正文；视觉样式默认 `--style default`（PDF：统一标黄 + 分级右侧旁注卡片；DOCX：统一黄色高亮 + 原生 Word/WPS 批注气泡）。
    - 支持 `--style highlight-only`（纯标黄无旁注/批注）与 `--style severity-color`（按严重度三色高亮）。

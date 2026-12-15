@@ -26,7 +26,7 @@ tools: [read_file, run_command, write_file]
 
 ## 标准执行流程
 
-1. **识别格式与加载 Profile**：先定位全局插件目录中的 `skills/doc-audit-annotator/references/profile-routing.md`，按文档类型读取对应评审知识库（科技项目申报书读 `references/profiles/grant-proposal.md`）。
+1. **识别格式与加载 Profile**：先定位全局插件目录中的 `skills/doc-audit-annotator/references/profile-routing.md`，按文档类型读取对应评审知识库（科技项目申报书读 `references/profiles/grant-proposal.md`；凡含财务审计报告、自筹资金证明、联合协议/签章、示范承诺函或 CMA/CNAS 第三方检测报告等附件，同步读取 `references/profiles/grant-proposal-attachments.md`）。
 2. **并行运行确定性引擎**：
    - PDF：`pdf_inspect.py --summary --json`（如含扫描页同步跑 `--render-scanned-sheets`）+ `scan-ai-residue.mjs --strict --profile <profile> --findings-out` + `audit_crosscheck.py --json --findings-out`；
    - DOCX：`docx_inspect.py --summary --json` + `scan-ai-residue.mjs --strict --profile <profile> --findings-out` + `audit_crosscheck.py --json --findings-out`。
